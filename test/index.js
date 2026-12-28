@@ -348,6 +348,16 @@ describe("Config", function () {
             dump.should.eql({someKey: 'Value'});
         });
 
+        it("reports a missing CLI prefix without a stack trace", function () {
+            var result = require('child_process').spawnSync(process.execPath,
+                [require.resolve('../cli'), 'dump', 'jetconfig/not_real'],
+                {encoding: 'utf8'});
+            expect(result.status).to.equal(1);
+            expect(result.stdout).to.equal('');
+            expect(result.stderr.trim()).to.equal(
+                'jetconfig dump: Key not found: /jetconfig/not_real');
+        });
+
         it("should have an informative error message", function () {
             var nicely = new Config({prefix: 'jetconfig/not_real'});
             expect(nicely.dump.bind(nicely))
