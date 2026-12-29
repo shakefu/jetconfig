@@ -555,6 +555,11 @@ describe("Config", function () {
             watch: true,
             allowClear: false,
         });
+        var child = new Config({
+            prefix: 'jetconfig/test/child',
+            inherit: 'jetconfig/test/parent',
+            watch: true,
+        });
 
         beforeEach(function () {
             watching.set('foo.bar', false);
@@ -563,6 +568,7 @@ describe("Config", function () {
 
         after(function () {
             watching.close();
+            child.close();
         });
 
         it("should update cache from the set event", function (done) {
@@ -611,6 +617,28 @@ describe("Config", function () {
                     .should.equal(true);
                 done();
             }, 20); // 20ms seems like a safe bet
+        });
+
+        it("should restore the latest parent value on delete", function (done) {
+            var parent = new Config({prefix: 'jetconfig/test/parent'});
+            var writer = new Config({prefix: 'jetconfig/test/child'});
+            var cached = function () {
+                return child.get('foo.bar', 'UNSET', {cacheOnly: true});
+            };
+
+            parent.set('foo.bar', 'original');
+            child.get('foo.bar').should.equal('original');
+
+            child._watcher.once('set', function () {
+                cached().should.equal('override');
+                parent.set('foo.bar', false);
+                child._watcher.once('delete', function () {
+                    cached().should.equal(false);
+                    done();
+                });
+                writer.client().delSync('/jetconfig/test/child/foo.bar');
+            });
+            writer.set('foo.bar', 'override');
         });
 
         it("should remove the cache if clearing is allowed", function (done) {
