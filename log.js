@@ -55,7 +55,7 @@ Log.prototype.log = function (msg, level) {
  * Private helper for allowing log methods to take multiple arguments of
  * different types.
  */
-var _formatLog = function _formatLog (args) { 
+var _formatLog = function _formatLog (args) {
     var msg = '';
     for (var i=0; i<args.length; i++) {
         var arg = args[i];

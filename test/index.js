@@ -1,4 +1,3 @@
-/* jshint expr:true */
 var _ = require('lodash');
 var fs = require('fs-extra');
 var pkg = require('../package.json');
@@ -102,12 +101,12 @@ describe("Config", function () {
         });
 
         it("should throw for other data types", function () {
-            expect(function (){ new Config(1) }).to.throw( // jshint ignore:line
+            expect(function () { new Config(1); }).to.throw(
                 /hosts must be string or array/);
         });
 
-        it("should throw if host in array isnt string",  function () {
-            expect(function (){ new Config([1]); }) // jshint ignore:line
+        it("should throw if host in array isnt string", function () {
+            expect(function () { new Config([1]); })
                 .to.throw(/host must be string/);
         });
 
@@ -141,17 +140,17 @@ describe("Config", function () {
         });
 
         it("should require cache option to be boolean", function () {
-            expect(function () { new Config({cache: 'foo'}); }) // jshint ignore:line
+            expect(function () { new Config({cache: 'foo'}); })
                 .to.throw("cache must be boolean");
         });
 
         it("should require caseSensitive option to be boolean", function () {
-            expect(function () { new Config({caseSensitive: 'foo'}); }) // jshint ignore:line
+            expect(function () { new Config({caseSensitive: 'foo'}); })
                 .to.throw("caseSensitive must be boolean");
         });
 
         it("should require watch option to be boolean", function () {
-            expect(function () { new Config({watch: 'foo'}); }) // jshint ignore:line
+            expect(function () { new Config({watch: 'foo'}); })
                 .to.throw("watch must be boolean");
         });
     });

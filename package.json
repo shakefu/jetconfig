@@ -3,9 +3,19 @@
   "version": "3.0.0",
   "description": "etcd based configuration for node.js",
   "main": "index.js",
+  "files": [
+    "cli.js",
+    "config.js",
+    "etcd3-client.js",
+    "etcd3-ops.js",
+    "etcd3-worker.js",
+    "index.js",
+    "log.js"
+  ],
   "scripts": {
-    "test": "jshint --verbose *.js test/*.js && mocha --timeout 15000 --exit test/index.js",
-    "watch": "watch 'npm test' -du"
+    "lint": "eslint *.js test/*.js",
+    "test": "npm run lint && mocha --timeout 15000 --exit test/index.js",
+    "watch": "mocha --watch --timeout 15000 test/index.js"
   },
   "bin": {
     "jetconfig": "./cli.js"
@@ -35,15 +45,20 @@
     "node": ">=20.19"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "chai": "^6.3.0",
-    "jshint": "^2.13.6",
-    "mocha": "^12.0.3",
-    "watch": "^1.0.2"
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "mocha": "^12.0.3"
   },
   "dependencies": {
     "etcd3": "^1.1.2",
     "fs-extra": "^11.4.1",
     "lodash": "^4.18.0",
     "minimist": "^1.2.8"
+  },
+  "overrides": {
+    "glob": "^15.0.20",
+    "minimatch": "^11.0.31"
   }
 }

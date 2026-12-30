@@ -1,0 +1,45 @@
+# common-repo configuration — jetconfig consumes the common-repo org
+# upstreams directly: semantic-release brings the cocogitto release pipeline
+# and, transitively, the conventional-commits PR check and pre-commit baseline;
+# mise brings the bootstrap drop-in and, transitively, the
+# scripts-to-rule-them-all harness; renovate keeps every ref above current.
+# The bot App behind release and renovate is the shakefu bot: secrets
+# BOT_CLIENT_ID / BOT_PRIVATE_KEY.
+- repo:
+    url: https://github.com/common-repo/semantic-release
+    ref: v0.12.3
+    with:
+      # jetconfig owns .github/workflows/ci.yaml — the Node 20/22/24 matrix
+      # and live etcd 3.5 server setup are repo-specific.
+      - exclude:
+          - ".github/workflows/ci.yaml"
+      # Merge the chain's pre-commit baseline into jetconfig's config by repo
+      # key instead of appending a second copy of the builtin hooks.
+      - yaml:
+          auto-merge: .pre-commit-config.yaml
+          array_mode: merge_by_key
+          key: repo
+      # The chain's pre-commit stub merges into jetconfig's workflow by step
+      # name: without this the stub overwrites the file and loses the Node/npm
+      # setup steps that must precede prek (the local lint hook invokes eslint
+      # from node_modules/.bin).
+      - yaml:
+          auto-merge: .github/workflows/pre-commit.yaml
+          array_mode: merge_by_key
+          key: name
+- repo:
+    url: https://github.com/common-repo/renovate
+    ref: v0.2.2
+- repo:
+    url: https://github.com/common-repo/mise
+    ref: v0.1.0
+- template-vars:
+    GH_APP_ID_SECRET: BOT_CLIENT_ID
+    GH_APP_KEY_SECRET: BOT_PRIVATE_KEY
+    GH_APP_OWNER: shakefu
+# Stamp the bumped version into package.json and package-lock.json before cog
+# commits and tags the release so `jetconfig --version` and npm publish match
+# the published git tag.
+- toml:
+    source: .common-repo/cog-pre-bump.toml
+    dest: cog.toml
