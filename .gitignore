@@ -31,3 +31,4 @@ local.conf
 test/ssl/ca
 
 tmp/
+dist/

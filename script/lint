@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# script/lint — run the lint drop-in via .harness
+set -euo pipefail
+dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+exec "$dir/.harness" test --only lint "$@"

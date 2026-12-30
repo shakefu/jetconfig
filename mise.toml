@@ -1,0 +1,8 @@
+# mise installs the dev toolchain; script/bootstrap runs mise install
+# (locked when mise.lock is present) and CI installs the Validate toolchain
+# via jdx/mise-action.
+[tools]
+node = "24"
+prek = "0.5.10"
+cocogitto = "7.0.0"
+"github:common-repo/common-repo" = "0.38.4" # matches common-repo diff in CI

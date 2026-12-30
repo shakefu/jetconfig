@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install common-repo
+        uses: common-repo/setup-common-repo@887d2b31e6678fb650d1b1b6fb6097afa5528310 # v1
+        with:
+          version: v0.38.4
+
+      - name: Validate configuration
+        run: common-repo validate
+
+      - name: Check managed files
+        run: common-repo diff
+
+  test:
+    name: Test (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+
+      - name: Install etcd 3.5
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          curl -fsSL \
+            https://github.com/etcd-io/etcd/releases/download/v3.5.35/etcd-v3.5.35-linux-amd64.tar.gz \
+            -o "${tmp}/etcd.tar.gz"
+          tar xzf "${tmp}/etcd.tar.gz" -C "${tmp}"
+          sudo install -m 0755 "${tmp}/etcd-v3.5.35-linux-amd64/etcd" /usr/local/bin/etcd
+          rm -rf "${tmp}"
+          etcd --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: script/test
