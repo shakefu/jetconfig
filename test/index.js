@@ -349,9 +349,15 @@ describe("Config", function () {
         });
 
         it("reports a missing CLI prefix without a stack trace", function () {
+            var env = _.assign({}, process.env);
+            Object.keys(env).forEach(function (key) {
+                if (_.startsWith(key, 'JETCONFIG_')) delete env[key];
+            });
+            env.JETCONFIG_LOGLEVEL = 'critical';
             var result = require('child_process').spawnSync(process.execPath,
                 [require.resolve('../cli'), 'dump', 'jetconfig/not_real'],
-                {encoding: 'utf8'});
+                {encoding: 'utf8', env: env, timeout: 4000});
+            expect(result.error).to.equal(undefined);
             expect(result.status).to.equal(1);
             expect(result.stdout).to.equal('');
             expect(result.stderr.trim()).to.equal(

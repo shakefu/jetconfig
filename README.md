@@ -1,7 +1,7 @@
 # jetconfig
 etcd based configuration for node.js
 
-[![Build Status](https://travis-ci.org/shakefu/jetconfig.svg)](https://travis-ci.org/shakefu/jetconfig)
+[![CI](https://github.com/shakefu/jetconfig/actions/workflows/ci.yml/badge.svg)](https://github.com/shakefu/jetconfig/actions/workflows/ci.yml)
 
 *jetconfig* has the following features:
 
@@ -85,6 +85,12 @@ Options:
    -n, --no-inherit   Prevent configuration inheritance
    -v, --verbose   Increase verbosity, can be used multiple times
 ```
+
+`jetconfig dump` writes formatted JSON to standard output and exits with
+status 0 on success. On failure, it writes one `jetconfig dump: <message>`
+diagnostic to standard error without an uncaught stack trace, exits with
+status 1, and leaves standard output empty. The synchronous `.dump()` API
+still throws errors to callers.
 
 ## Environment Variables
 
@@ -250,7 +256,7 @@ Create a new jetconfig instance.
   * **`inherit`** (*String|Boolean*) - Whether to allow inheritance, or the key
     name to inherit from. (default: `true`)
   * **`inheritDepth`** (*Number*) - The maximum depth to check inherited
-    configurations for missing keys (default: `1`)
+    configurations for missing keys (default: `2`)
   * **`inheritKey`** (*String*) - The configuration key name used to store the
     inherited configuration key (default: `'config.inherit'`)
   * **`fileCache`** (*String*) - Directory to use for filesystem cache.
