@@ -1,7 +1,7 @@
 # jetconfig
 etcd based configuration for node.js
 
-[![Build Status](https://travis-ci.org/shakefu/jetconfig.svg)](https://travis-ci.org/shakefu/jetconfig)
+[![CI](https://github.com/shakefu/jetconfig/actions/workflows/ci.yml/badge.svg)](https://github.com/shakefu/jetconfig/actions/workflows/ci.yml)
 
 *jetconfig* has the following features:
 
@@ -10,6 +10,7 @@ etcd based configuration for node.js
 * Configuration inheritance
 * Synchronous and callbacks supported for most API methods
 * In-process caching of configuration settings by default for best performance
+* Live cache updates via etcd watchers
 * File-based caching of configuration for faster performance when up-to-date
   configuration is not required
 * Cache-only operating mode for better performance
@@ -27,14 +28,14 @@ jetconfig is on [npmjs.org](https://www.npmjs.com/package/jetconfig).
 $ npm install --save jetconfig
 ```
 
-Make sure you have [etcd](http://coreos.com/docs/etcd) running otherwise
-jetconfig isn't going to do you a lot of good.
+Make sure you have [etcd](https://etcd.io/) running otherwise jetconfig isn't
+going to do you a lot of good.
 
-** jetconfig 3.0.0 is a breaking release**: it speaks etcd's **v3 gRPC API**
-and therefore requires an etcd server of **v3.3 or newer**. The etcd v2 API
-(and the `node-etcd` client) is no longer supported. Because v2 and v3 keys
-live in separate keyspaces, configuration written through the v2 API must be
-re-set (or migrated) into v3 after upgrading.
+**jetconfig 3.0.0 is a breaking release**: it requires **Node.js 20.19 or
+newer**, speaks etcd's **v3 gRPC API**, and therefore requires an etcd server of
+**v3.3 or newer**. The etcd v2 API (and the `node-etcd` client) is no longer
+supported. Because v2 and v3 keys live in separate keyspaces, configuration
+written through the v2 API must be re-set (or migrated) into v3 after upgrading.
 
 ## Getting started
 
@@ -136,15 +137,15 @@ maintain the entire group of settings.
 ##### Constructor-based inheritance
 
 Inheritance is triggered in one of two ways, first, you can pass a string name
-to the `inherit` option when creating an new `Config` instance. Below is an
+to the `inherit` option when creating a new `Config` instance. Below is an
 example of this constructor-based inheritance:
 
 ```javascript
-var parent = Config({
+var parent = new Config({
         prefix: 'config/parent',
     });
 
-var child = Config({
+var child = new Config({
         prefix: 'config/child',
         inherit: 'config/parent',
     });
@@ -172,10 +173,10 @@ configuration itself to specify the parent. By default, this will be
 `'config.inherit'` but it can be changed with the `inheritKey` option to the
 `Config()` constructor.
 
-Here is how to key-based inheritance, continuing the example from above:
+Here is how to use key-based inheritance, continuing the example from above:
 
 ```javascript
-var conf = Config({
+var conf = new Config({
         prefix: 'config/other'
     });
 
@@ -197,6 +198,20 @@ Only the key-based inheritance allows for deep inheritance, and by default, the
 max `inheritDepth` is set to 2, meaning a child configuration will only look as
 far back as its grandparent to find a value for a given key. This may be set
 arbitrarily high, but at some point will incur a fair amount of overhead.
+
+##### Watching and inheritance
+
+When `watch: true` is enabled on a `Config` instance, *jetconfig* watches only
+that instance's own `prefix` — it does not subscribe to inherited parent
+prefixes. Changes written directly to a parent configuration are not pushed to a
+watched child while a value is already cached on the child.
+
+When an overridden key is deleted from the watched child prefix, *jetconfig*
+re-queries the inherited configuration (bypassing any cached parent values) and
+updates the child's cache with the latest inherited value, or removes the key
+from the cache if no ancestor defines it. Clearing the entire watched prefix
+(when `allowClear: true`) empties the child's local cache without re-fetching
+inherited keys.
 
 ## File-based caching
 
@@ -247,17 +262,19 @@ Create a new jetconfig instance.
   * **`caseSensitive`** (*Boolean*) - Whether to allow case sensitive keys
     (default: `false`). This will coerce keys to lower case for storage in
     etcd, so if you need case sensitivity to avoid key conflicts, enable it.
-  * **`inherit`** (*String|Boolean*) - Whether to allow inheritance, or the key
-    name to inherit from. (default: `true`)
+  * **`inherit`** (*String|Boolean*) - Whether to allow inheritance, or the
+    namespace prefix to inherit from. (default: `true`)
   * **`inheritDepth`** (*Number*) - The maximum depth to check inherited
-    configurations for missing keys (default: `1`)
+    configurations for missing keys (default: `2`)
   * **`inheritKey`** (*String*) - The configuration key name used to store the
-    inherited configuration key (default: `'config.inherit'`)
+    inherited configuration prefix (default: `'config.inherit'`)
   * **`fileCache`** (*String*) - Directory to use for filesystem cache.
     *jetconfig* will attempt to create this directory if it doesn't exist.
-  * **`watch`** (*Boolean*) - Whether to watch for changes to the etcd
-    configuration and update the cached configuration when changes happen
-    (default: `false`) *New in 1.4.0.*
+  * **`watch`** (*Boolean*) - Whether to watch for changes to this instance's
+    etcd `prefix` and update the local cache when keys are set, deleted, or
+    cleared (requires `cache: true`; default: `false`). Inherited parent
+    prefixes are not watched, but deleting a watched child key refreshes that
+    key from any inherited parent configuration. *New in 1.4.0.*
 
 ### `.get(key, `*`[def], [options], [callback]`*`)`
 
@@ -309,8 +326,9 @@ the current configuration as defined in etcd.
 
 Load the current configuration in etcd into the local cache.
 
-If *config* is specified, it loads a configuration file, JSON string, or
-JavaScript object into a configuration instance.
+If *config* is specified, it loads a JavaScript object (nested or flat
+dot-notation keys) into the configuration instance. (To load from a JSON/JS
+file on disk, use the `jetconfig load` CLI command.)
 
 By default, the configuration is not written to etcd, and only loaded into the
 configuration cache. Pass the option `cacheOnly: false` if you wish to write
@@ -320,22 +338,25 @@ If *load* is called multiple times, by default, the subsequent loads will be
 merged into the configuration cache. Specify the option `merge: false` if you
 want to instead clear the cache first.
 
-If this *Config* has a *fileCache* enabled, calling *load* will read that file,
-if it exists, in lieu of reading the configuration from etcd.
+If *config* is omitted and this *Config* has a *fileCache* enabled, calling
+*load* will read that file, if it exists, in lieu of reading the configuration
+from etcd.
 
 When writing to etcd, the configuration will always be merged into the existing
 etcd configuration, instead of being overwritten. If you wish to overwrite the
 existing configuration, use `.clear()` first.
 
-* **`config`** (*String|Object*) - Configuration filename, JSON string, or
-  Object to load (optional)
+* **`config`** (*Object*) - Configuration object to load (optional)
 * **`options`** (*Object*) - Options for loading the configuration
   * **`cacheOnly`** (*Boolean*) - Whether to only load it into cache or to
     write the loaded configuration to etcd (default: `true`)
   * **`merge`** (*Boolean*) - Whether to merge the existing cache with the
-    newly loaded config, or clear it first
+    newly loaded config, or clear it first (default: `true`)
   * **`allowInherited`** (*Boolean*) - Whether to allow inherited
-    configurations (default: `true`)
+    configurations when dumping from etcd (default: `true`)
+  * **`fileCacheOnly`** (*Boolean*) - Whether to only attempt loading from the
+    filesystem cache and skip querying etcd if no file cache is present
+    (default: `false`)
 
 ### `.list(`*`[key], [options]`*`)`
 

@@ -154,7 +154,10 @@ Config.prototype.get = function get (key, def, opts, callback) {
         }
         this.log.info('get', '/' + this._k(key), def, def !==
                 undefined ? '(default)' : '');
-        if (cacheResult && def !== undefined) this.cache[key] = def;
+        if (cacheResult) {
+            if (def !== undefined) this.cache[key] = def;
+            else if (this.cache) delete this.cache[key];
+        }
         return cb(null, def);
     }.bind(this);
 
@@ -702,7 +705,7 @@ Config.prototype._createWatcher = function _createWatcher () {
             delete this.cache[key];
             // A deleted override exposes the parent value. Parent configs
             // aren't watched, so their cached copy may be stale.
-            if (this.inherit && key !== '/' &&
+            if (this.inherit && !change.node.dir && key !== '/' &&
                     key !== this._k(this.inheritKey, false)) {
                 val = this._inherited(key, {cached: false});
                 if (val !== undefined) this.cache[key] = val;

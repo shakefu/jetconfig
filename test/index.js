@@ -560,6 +560,34 @@ describe("Config", function () {
             inherit: 'jetconfig/test/parent',
             watch: true,
         });
+        var keyChild = new Config({
+            prefix: 'jetconfig/test/kchild',
+            watch: true,
+        });
+
+        var waitReady = function (configs, cb) {
+            var ready = _.every(configs, function (c) {
+                return c._watcher && c._watcher._watcher;
+            });
+            if (ready) return cb();
+            setTimeout(function () {
+                waitReady(configs, cb);
+            }, 5);
+        };
+
+        var onceKey = function (watcher, action, key, fn) {
+            var onEvent = function (change) {
+                if (change.node && change.node.key === key) {
+                    watcher.removeListener(action, onEvent);
+                    fn(change);
+                }
+            };
+            watcher.on(action, onEvent);
+        };
+
+        before(function (done) {
+            waitReady([watching, child, keyChild], done);
+        });
 
         beforeEach(function () {
             watching.set('foo.bar', false);
@@ -569,6 +597,7 @@ describe("Config", function () {
         after(function () {
             watching.close();
             child.close();
+            keyChild.close();
         });
 
         it("should update cache from the set event", function (done) {
@@ -629,10 +658,12 @@ describe("Config", function () {
             parent.set('foo.bar', 'original');
             child.get('foo.bar').should.equal('original');
 
-            child._watcher.once('set', function () {
+            onceKey(child._watcher, 'set',
+                    '/jetconfig/test/child/foo.bar', function () {
                 cached().should.equal('override');
                 parent.set('foo.bar', false);
-                child._watcher.once('delete', function () {
+                onceKey(child._watcher, 'delete',
+                        '/jetconfig/test/child/foo.bar', function () {
                     cached().should.equal(false);
                     done();
                 });
@@ -641,25 +672,102 @@ describe("Config", function () {
             writer.set('foo.bar', 'override');
         });
 
+        it("should evict cached parent value if parent also deleted key",
+                function (done) {
+            var parent = new Config({prefix: 'jetconfig/test/parent'});
+            var writer = new Config({prefix: 'jetconfig/test/child'});
+            var etcdKey = '/jetconfig/test/child/foo.gone';
+
+            parent.set('foo.gone', 'original');
+            child.get('foo.gone').should.equal('original');
+
+            onceKey(child._watcher, 'set', etcdKey, function () {
+                child.get('foo.gone', 'UNSET', {cacheOnly: true})
+                    .should.equal('override');
+                parent.client().delSync('/jetconfig/test/parent/foo.gone');
+                onceKey(child._watcher, 'delete', etcdKey, function () {
+                    child.get('foo.gone', 'UNSET', {cacheOnly: true})
+                        .should.equal('UNSET');
+                    expect(child.get('foo.gone')).to.be.undefined;
+                    done();
+                });
+                writer.client().delSync(etcdKey);
+            });
+            writer.set('foo.gone', 'override');
+        });
+
+        it("should restore deep key-based inheritance and skip inheritKey",
+                function (done) {
+            var grand = new Config({prefix: 'jetconfig/test/kgrand'});
+            var mid = new Config({prefix: 'jetconfig/test/kmid'});
+            var writer = new Config({prefix: 'jetconfig/test/kchild'});
+            var deepKey = '/jetconfig/test/kchild/deep.key';
+            var inhKey = '/jetconfig/test/kchild/config.inherit';
+
+            grand.set('deep.key', 'from-grand');
+            mid.set('config.inherit', 'jetconfig/test/kgrand');
+            keyChild.set('config.inherit', 'jetconfig/test/kmid');
+            keyChild.get('deep.key').should.equal('from-grand');
+
+            onceKey(keyChild._watcher, 'set', deepKey, function () {
+                keyChild.get('deep.key', 'UNSET', {cacheOnly: true})
+                    .should.equal('child-v1');
+                grand.set('deep.key', 'grand-v2');
+                onceKey(keyChild._watcher, 'delete', deepKey, function () {
+                    keyChild.get('deep.key', 'UNSET', {cacheOnly: true})
+                        .should.equal('grand-v2');
+                    onceKey(keyChild._watcher, 'delete', inhKey, function () {
+                        keyChild.get('config.inherit', 'UNSET',
+                            {cacheOnly: true}).should.equal('UNSET');
+                        done();
+                    });
+                    writer.client().delSync(inhKey);
+                });
+                writer.client().delSync(deepKey);
+            });
+            writer.set('deep.key', 'child-v1');
+        });
+
+        it("should keep a subsequent set ordered after an inherited delete",
+                function (done) {
+            var parent = new Config({prefix: 'jetconfig/test/parent'});
+            var writer = new Config({prefix: 'jetconfig/test/child'});
+            var etcdKey = '/jetconfig/test/child/foo.order';
+
+            parent.set('foo.order', 'from-parent');
+            onceKey(child._watcher, 'set', etcdKey, function () {
+                onceKey(child._watcher, 'set', etcdKey, function () {
+                    child.get('foo.order', 'UNSET', {cacheOnly: true})
+                        .should.equal('v2');
+                    done();
+                });
+                writer.client().delSync(etcdKey);
+                writer.set('foo.order', 'v2');
+            });
+            writer.set('foo.order', 'v1');
+        });
+
         it("should remove the cache if clearing is allowed", function (done) {
             var watched = new Config({
                 prefix: 'jetconfig/test/watch',
                 watch: true,
                 allowClear: true,
             });
-
             var conf = new Config({
                 prefix: 'jetconfig/test/watch',
                 allowClear: true,
             });
 
-            conf.clear();
-
-            setTimeout(function () {
-                watched.get('foo.bar', 'UNSET', {cacheOnly: true})
-                    .should.equal('UNSET');
-                done();
-            }, 20); // 20ms seems like a safe bet
+            waitReady([watched], function () {
+                watched.get('foo.bar').should.equal(false);
+                watched._watcher.once('delete', function () {
+                    watched.get('foo.bar', 'UNSET', {cacheOnly: true})
+                        .should.equal('UNSET');
+                    watched.close();
+                    done();
+                });
+                conf.clear();
+            });
         });
     });
 
