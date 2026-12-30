@@ -14,7 +14,8 @@
   local etcd_pid etcd_dir
   etcd_dir="$(mktemp -d "${TMPDIR:-/tmp}/jetconfig-etcd-XXXXXX")"
   info "starting ephemeral etcd in $etcd_dir"
-  etcd --data-dir "$etcd_dir" \
+  # ETCD_CONFIG_FILE overrides even explicit flags. Inherit no server settings.
+  env -i PATH="$PATH" etcd --data-dir "$etcd_dir" \
     --listen-client-urls http://127.0.0.1:2379 \
     --advertise-client-urls http://127.0.0.1:2379 \
     --listen-peer-urls http://127.0.0.1:2380 \

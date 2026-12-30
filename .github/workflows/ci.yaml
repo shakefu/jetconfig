@@ -69,4 +69,10 @@ jobs:
         run: npm ci
 
       - name: Run tests
-        run: script/test
+        run: |
+          # A user config must never redirect the test server to existing data.
+          fixture="$(mktemp -d)"
+          mkdir "$fixture/data"
+          echo "data-dir: $fixture/data" > "$fixture/etcd.yaml"
+          ETCD_CONFIG_FILE="$fixture/etcd.yaml" script/test
+          test -z "$(ls -A "$fixture/data")"
