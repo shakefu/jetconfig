@@ -87,6 +87,12 @@ Options:
    -v, --verbose   Increase verbosity, can be used multiple times
 ```
 
+`jetconfig dump` writes formatted JSON to standard output and exits with
+status 0 on success. On failure, it writes one `jetconfig dump: <message>`
+diagnostic to standard error without an uncaught stack trace, exits with
+status 1, and leaves standard output empty. The synchronous `.dump()` API
+still throws errors to callers.
+
 ## Environment Variables
 
 When connecting to non-default hosts and ports using the CLI or for convenience

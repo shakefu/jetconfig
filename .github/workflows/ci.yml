@@ -19,8 +19,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
-      # The tests talk to a live etcd over the v2 HTTP API, which etcd 3.5
-      # still serves.
+      # The tests talk to a live etcd over the v3 gRPC API.
       - name: Install etcd 3.5
         run: |
           curl -sL \

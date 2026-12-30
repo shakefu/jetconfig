@@ -127,7 +127,12 @@ commands = {
             }
         },
         callback: cmd(function (conf) {
-            return conf.dump();
+            try {
+                return conf.dump();
+            } catch (err) {
+                console.error("jetconfig dump: " + err.message);
+                process.exitCode = 1;
+            }
         })
     },
     list: {
