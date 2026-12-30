@@ -22,7 +22,7 @@ etcd v3 gRPC-backed configuration library and CLI for Node.js (`>=20.19`) with n
 ```bash
 script/setup      # mise install --locked && npm ci
 script/lint       # ESLint (80-col CommonJS rules in eslint.config.js)
-script/test       # lint + Mocha (spawns ephemeral etcd on :2379 if none is listening)
+script/test       # lint + Mocha (spawns ephemeral etcd on :2379 and refuses an occupied port)
 ```
 
 ## Key libraries

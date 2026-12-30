@@ -4,18 +4,13 @@ on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Existing release tag to publish to npm (e.g. v3.0.0)"
-        required: true
-        type: string
 
 permissions:
   contents: read
   id-token: write
 
 concurrency:
-  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  group: publish-${{ github.ref_name }}
   cancel-in-progress: false
 
 jobs:
@@ -28,8 +23,32 @@ jobs:
       - name: Checkout release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
           persist-credentials: false
+
+      # Dispatch retries on the release tag so npm provenance uses its SHA.
+      - name: Verify release tag and wait for the bump on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF" != refs/tags/* || "$(git rev-parse HEAD)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Run this workflow on the release tag"
+            exit 1
+          fi
+          # release.yaml publishes the release before pushing the bump.
+          # A failed push rolls back the tag and must never publish to npm.
+          for _ in {1..24}; do
+            git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main "$GITHUB_REF:$GITHUB_REF"
+            if git merge-base --is-ancestor HEAD origin/main; then
+              break
+            fi
+            sleep 5
+          done
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse "$GITHUB_REF^{commit}")" = "$GITHUB_SHA"
+          gh release view "$GITHUB_REF_NAME" --json isDraft,isPrerelease \
+            --jq 'select(.isDraft == false and .isPrerelease == false)' | grep -q .
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -40,7 +59,7 @@ jobs:
 
       - name: Verify tag matches package.json version
         env:
-          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           pkg_version="$(node -p 'require("./package.json").version')"

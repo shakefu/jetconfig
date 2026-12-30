@@ -43,3 +43,6 @@
 - toml:
     source: .common-repo/cog-pre-bump.toml
     dest: cog.toml
+# Scope commit checks to the PR range across legacy history.
+- exclude:
+    - ".github/workflows/conventional-commits.yaml"
