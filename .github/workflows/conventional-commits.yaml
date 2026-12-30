@@ -26,4 +26,4 @@ jobs:
         uses: cocogitto/cocogitto-action@390bda87a19bf627e03ad075c67a11e9ddbb7547 # v4
         with:
           command: check
-          args: --from-latest-tag
+          args: ${{ github.event.pull_request && format('{0}..{1}', github.event.pull_request.base.sha, github.event.pull_request.head.sha) || '--from-latest-tag' }}
