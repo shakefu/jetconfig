@@ -1,6 +1,6 @@
 # script/.test/20-mocha.sh — run Mocha integration suite against etcd v3.
 # Starts an ephemeral local etcd on 127.0.0.1:2379 if none is already listening.
-# requires: node
+# requires: node curl
 20-mocha() {
   local etcd_pid=""
   local etcd_dir=""
@@ -44,5 +44,7 @@
     rm -rf "$etcd_dir"
   fi
 
-  return "$rc"
+  if [ "$rc" -ne 0 ]; then
+    return $(fail "mocha exited with status $rc")
+  fi
 }
