@@ -347,16 +347,67 @@ describe("Config", function () {
             dump.should.eql({someKey: 'Value'});
         });
 
-        it("reports a missing CLI prefix without a stack trace", function () {
+        function runDump (prefix) {
             var env = _.assign({}, process.env);
             Object.keys(env).forEach(function (key) {
                 if (_.startsWith(key, 'JETCONFIG_')) delete env[key];
             });
             env.JETCONFIG_LOGLEVEL = 'critical';
             var result = require('child_process').spawnSync(process.execPath,
-                [require.resolve('../cli'), 'dump', 'jetconfig/not_real'],
-                {encoding: 'utf8', env: env, timeout: 4000});
+                [require.resolve('../cli'), 'dump', prefix],
+                {encoding: 'utf8', env: env, timeout: 4000,
+                    maxBuffer: 32 * 1024 * 1024});
             expect(result.error).to.equal(undefined);
+            return result;
+        }
+
+        it("sorts CLI dump keys and preserves array order", function () {
+            var prefix = 'jetconfig/sorted';
+            var config = new Config({prefix: prefix});
+            config.set('z', [2, 1, {z: false, a: null}]);
+            config.set('a', {'2': 'two', '10': 'ten', '_10': '_10'});
+
+            var result = runDump(prefix);
+            expect(result.status).to.equal(0);
+            expect(result.stderr).to.equal('');
+            // Parsing the JSON would put integer keys back in numeric order.
+            expect(result.stdout).to.equal([
+                '{',
+                '  "a": {',
+                '    "10": "ten",',
+                '    "2": "two",',
+                '    "_10": "_10"',
+                '  },',
+                '  "z": [',
+                '    2,',
+                '    1,',
+                '    {',
+                '      "a": null,',
+                '      "z": false',
+                '    }',
+                '  ]',
+                '}',
+                ''
+            ].join('\n'));
+        });
+
+        it("sorts deeply nested CLI dump values", function () {
+            var prefix = 'jetconfig/deep';
+            var config = new Config({prefix: prefix});
+            var depth = 3000;
+            config.set('fixture', '{"z":'.repeat(depth) + '1' +
+                ',"a":0}'.repeat(depth));
+
+            var result = runDump(prefix);
+            expect(result.status).to.equal(0);
+            expect(result.stderr).to.equal('');
+            var value = JSON.parse(result.stdout).fixture;
+            expect(JSON.stringify(value)).to.equal(
+                '{"a":0,"z":'.repeat(depth) + '1' + '}'.repeat(depth));
+        });
+
+        it("reports a missing CLI prefix without a stack trace", function () {
+            var result = runDump('jetconfig/not_real');
             expect(result.status).to.equal(1);
             expect(result.stdout).to.equal('');
             expect(result.stderr.trim()).to.equal(
