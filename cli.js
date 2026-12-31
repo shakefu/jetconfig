@@ -274,25 +274,24 @@ var argv = parseArgs(head.concat(tail), {
 var name = argv._[0];
 var command = commands[name];
 
-if (command === undefined) {
-    if (name !== undefined) {
-        console.log(script + ": no such command '" + name + "'");
-        return process.exit(1);
-    }
-    if (argv.help || argv.h) {
-        console.log(usage());
-        return process.exit(0);
-    }
-    if (argv.version) {
-        console.log(require('./package').version);
-    }
-    console.log("\ncommand argument is required\n" + usage());
+if (name !== undefined && command === undefined) {
+    console.log(script + ": no such command '" + name + "'");
     return process.exit(1);
 }
 
 if (argv.help || argv.h) {
-    console.log(command_usage(name));
+    console.log(command === undefined ? usage() : command_usage(name));
     return process.exit(0);
+}
+
+if (argv.version) {
+    console.log(require('./package').version);
+    return;
+}
+
+if (command === undefined) {
+    console.log("\ncommand argument is required\n" + usage());
+    return process.exit(1);
 }
 
 var params = {};
@@ -312,10 +311,6 @@ Object.keys(command.options).forEach(function (optname) {
     }
     params[optname] = value;
 });
-
-if (argv.version) {
-    console.log(require('./package').version);
-}
 
 params.noInherit = argv.n === true;
 
