@@ -98,6 +98,33 @@ var command_usage = function command_usage (name) {
     return lines.join("\n");
 };
 
+var sortedObject = function sortedObject (obj) {
+    return Object.fromEntries(Object.keys(obj).sort().map(function (key) {
+        // Escape integer keys so JS won't enumerate them numerically.
+        // Escape "_10", "__10", etc. too, to keep the mapping reversible.
+        return [key.replace(/^(_*\d+)$/, '_$1'), obj[key]];
+    }));
+};
+
+var stringifyDump = function stringifyDump (value) {
+    // Sort copies iteratively so deep values keep JSON.stringify's stack.
+    var root = [value];
+    var pending = [root];
+    while (pending.length) {
+        var parent = pending.pop();
+        for (var key of Object.keys(parent)) {
+            var child = parent[key];
+            if (child === null || typeof child !== 'object') continue;
+            parent[key] = Array.isArray(child) ?
+                child.slice() : sortedObject(child);
+            pending.push(parent[key]);
+        }
+    }
+    // Only undo the escape on property names in the indented output.
+    return JSON.stringify(root[0], null, 2)
+        .replace(/^( *)"_(_*\d+)":/gm, '$1"$2":');
+};
+
 var cmd = function cmd (func) {
     var handler = function handler (params) {
         var opts = {};
@@ -128,7 +155,8 @@ commands = {
         },
         callback: cmd(function (conf) {
             try {
-                return conf.dump();
+                var data = conf.dump();
+                if (data !== undefined) console.log(stringifyDump(data));
             } catch (err) {
                 console.error("jetconfig dump: " + err.message);
                 process.exitCode = 1;

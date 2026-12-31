@@ -88,7 +88,9 @@ Options:
 ```
 
 `jetconfig dump` writes formatted JSON to standard output and exits with
-status 0 on success. On failure, it writes one `jetconfig dump: <message>`
+status 0 on success. It sorts object keys at every level in lexicographic
+order (so `"10"` comes before `"2"`) and preserves array order.
+On failure, it writes one `jetconfig dump: <message>`
 diagnostic to standard error without an uncaught stack trace, exits with
 status 1, and leaves standard output empty. The synchronous `.dump()` API
 still throws errors to callers.
