@@ -56,6 +56,28 @@ after(function () {
 });
 
 
+describe("CLI --version", function () {
+    var cases = [
+        ['--version'],
+        ['get', '--version'],
+        ['--version', 'dump']
+    ];
+    cases.forEach(function (args) {
+        it("prints only the version for " + args.join(' '), function () {
+            // Fail before contacting etcd if a command constructs Config.
+            var env = _.assign({}, process.env, {JETCONFIG_LOGLEVEL: 'bad'});
+            var result = require('child_process').spawnSync(process.execPath,
+                [require.resolve('../cli')].concat(args),
+                {encoding: 'utf8', env: env, timeout: 4000});
+            expect(result.error).to.equal(undefined);
+            expect(result.status).to.equal(0);
+            expect(result.stdout).to.equal(pkg.version + '\n');
+            expect(result.stderr).to.equal('');
+        });
+    });
+});
+
+
 describe("Config", function () {
     // Sometimes Travis CI is a bit slow, so we up the timeout here to ensure
     // it has enough time to do its thing
